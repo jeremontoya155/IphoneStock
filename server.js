@@ -2153,10 +2153,18 @@ app.get('/admin/ofertas', requireAdmin, async (req, res) => {
         `);
         const ofertasGeneralesResult = await pool.query(`SELECT * FROM ofertas_generales ORDER BY created_at DESC`);
         const categoriasResult = await pool.query('SELECT * FROM categorias ORDER BY orden, nombre');
-        const campaniaCfg = await campaniaLib.leer(pool);
-        const campaniaOferta = ofertasGeneralesResult.rows.find(o => String(o.id) === String(campaniaCfg.oferta_id)) || null;
+        // Se abre la que se pidió; si no, la que está en vivo; si no, la de la época
+        const enVivo = await campaniaLib.vigente(pool);
+        const campaniaTema = ['bf', 'navidad'].includes(req.query.oferta) ? req.query.oferta
+            : enVivo ? enVivo.tema : (new Date().getMonth() === 11 ? 'navidad' : 'bf');
+        const campaniaCfg = await campaniaLib.leer(pool, campaniaTema);
+        const campaniaFilas = {};
+        for (const tema of ['bf', 'navidad']) {
+            const { oferta_id } = tema === campaniaTema ? campaniaCfg : await campaniaLib.leer(pool, tema);
+            campaniaFilas[tema] = ofertasGeneralesResult.rows.find(o => String(o.id) === String(oferta_id)) || null;
+        }
         res.render('ofertas', {
-            campaniaCfg, campaniaOferta,
+            campaniaCfg, campaniaTema, campaniaFilas,
             campaniaMsg: req.query.campania || '',
             products: productsResult.rows,
             ofertasActivas: ofertasActivasResult.rows,
@@ -2264,7 +2272,7 @@ app.get('/api/productos-ofertas', async (req, res) => {
     }
 });
 
-// ==================== CAMPAÑA BLACK FRIDAY ====================
+// ==================== CAMPAÑAS (BLACK FRIDAY / NAVIDAD) ====================
 
 app.post('/admin/ofertas/campania', requireAdmin, async (req, res) => {
     try {
@@ -2305,9 +2313,10 @@ app.post('/admin/ofertas/campania', requireAdmin, async (req, res) => {
             });
         }
 
-        const cfg = await campaniaLib.leer(pool);
-        // Solo puede haber una oferta general encendida
-        await pool.query('UPDATE ofertas_generales SET activo = FALSE WHERE activo = TRUE');
+        const tema = b.tema === 'navidad' ? 'navidad' : 'bf';
+        const cfg = await campaniaLib.leer(pool, tema);
+        // Se apagan solo las que se pisan en fechas: así una puede estar en vivo y la otra programada
+        await pool.query('UPDATE ofertas_generales SET activo = FALSE WHERE activo = TRUE AND fecha_inicio < $1 AND fecha_fin > $2', [fin, ini]);
         let id = null;
         if (cfg.oferta_id) {
             const up = await pool.query(
@@ -2329,13 +2338,14 @@ app.post('/admin/ofertas/campania', requireAdmin, async (req, res) => {
             agrupar,
             porGrupo,
             vista: campaniaLib.VISTAS.includes(b.vista) ? b.vista : 'primero',
+            tema,
             inicio: b.inicio === 'on',
             aviso: b.aviso === 'on',
             titulo: String(b.titulo || '').trim().slice(0, 60) || nombre,
             mensaje: String(b.mensaje || '').trim().slice(0, 220),
             boton: String(b.boton || '').trim().slice(0, 30) || campaniaLib.DEFAULTS.boton
         });
-        res.redirect('/admin/ofertas?campania=guardada');
+        res.redirect('/admin/ofertas?campania=guardada&oferta=' + tema);
     } catch (err) {
         console.error('Error al guardar la campaña:', err);
         res.status(500).send('Error al guardar la campaña');
@@ -2344,9 +2354,10 @@ app.post('/admin/ofertas/campania', requireAdmin, async (req, res) => {
 
 app.post('/admin/ofertas/campania/apagar', requireAdmin, async (req, res) => {
     try {
-        const cfg = await campaniaLib.leer(pool);
+        const tema = req.body.tema === 'navidad' ? 'navidad' : 'bf';
+        const cfg = await campaniaLib.leer(pool, tema);
         if (cfg.oferta_id) await pool.query('UPDATE ofertas_generales SET activo = FALSE WHERE id = $1', [cfg.oferta_id]);
-        res.redirect('/admin/ofertas?campania=apagada');
+        res.redirect('/admin/ofertas?campania=apagada&oferta=' + tema);
     } catch (err) {
         console.error('Error al apagar la campaña:', err);
         res.status(500).send('Error al apagar la campaña');

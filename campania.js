@@ -1,9 +1,11 @@
 // Campaña (Black Friday u otra): una oferta general + cómo se muestra en la tienda.
-// El descuento vive en ofertas_generales; la apariencia, en configuracion (clave 'campania').
+// El descuento vive en ofertas_generales; la apariencia, en configuracion.
+// Black Friday y Navidad se guardan por separado: cada una con su clave y su fila.
 
 // Una oferta general solo corre entre sus fechas, en hora argentina.
 const AHORA_AR = "(NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires')";
-const SQL_GENERAL_VIGENTE = `SELECT g.*, (SELECT valor FROM configuracion WHERE clave = 'campania') AS campania_cfg
+const SQL_GENERAL_VIGENTE = `SELECT g.*, (SELECT valor FROM configuracion
+        WHERE clave IN ('campania', 'campania_navidad') AND valor LIKE '{"oferta_id":' || g.id || ',%' LIMIT 1) AS campania_cfg
     FROM ofertas_generales g
     WHERE activo = TRUE AND ${AHORA_AR} BETWEEN fecha_inicio AND fecha_fin
     ORDER BY created_at DESC LIMIT 1`;
@@ -52,31 +54,46 @@ const DEFAULTS = {
     vista: 'primero',
     inicio: true,
     aviso: true,
+    tema: 'bf',         // 'bf' | 'navidad': colores de la tienda
     titulo: 'BLACK FRIDAY',
     mensaje: 'Precios especiales por tiempo limitado en equipos seleccionados.',
     boton: 'Ver ofertas'
 };
 
-async function leer(pool) {
-    const r = await pool.query("SELECT valor FROM configuracion WHERE clave = 'campania'");
-    if (!r.rows.length) return { ...DEFAULTS };
-    try { return { ...DEFAULTS, ...JSON.parse(r.rows[0].valor) }; } catch (e) { return { ...DEFAULTS }; }
+const CLAVES = { bf: 'campania', navidad: 'campania_navidad' };
+const TEXTOS_NAVIDAD = {
+    titulo: 'NAVIDAD',
+    mensaje: 'Precios especiales por las fiestas en equipos seleccionados. Aplican condiciones.',
+    boton: 'Ver regalos'
+};
+
+async function guardado(pool, tema) {
+    const r = await pool.query('SELECT valor FROM configuracion WHERE clave = $1', [CLAVES[tema]]);
+    if (!r.rows.length) return null;
+    try { return JSON.parse(r.rows[0].valor); } catch (e) { return null; }
+}
+
+// La de Navidad, mientras no se guarde, arranca con los equipos y precios de Black Friday
+async function leer(pool, tema = 'bf') {
+    const propia = await guardado(pool, tema);
+    if (propia) return { ...DEFAULTS, ...propia, tema };
+    if (tema !== 'navidad') return { ...DEFAULTS };
+    return { ...DEFAULTS, ...(await guardado(pool, 'bf')), ...TEXTOS_NAVIDAD, oferta_id: null, tema };
 }
 
 async function guardar(pool, datos) {
     await pool.query(
-        "INSERT INTO configuracion (clave, valor, updated_at) VALUES ('campania', $1, NOW()) ON CONFLICT (clave) DO UPDATE SET valor = $1, updated_at = NOW()",
-        [JSON.stringify(datos)]
+        'INSERT INTO configuracion (clave, valor, updated_at) VALUES ($1, $2, NOW()) ON CONFLICT (clave) DO UPDATE SET valor = $2, updated_at = NOW()',
+        [CLAVES[datos.tema], JSON.stringify(datos)]
     );
 }
 
 // Campaña que se está mostrando AHORA en la tienda, o null.
 async function vigente(pool) {
-    const config = await leer(pool);
-    if (!config.oferta_id) return null;
     const oferta = (await pool.query(SQL_GENERAL_VIGENTE)).rows[0];
-    if (!oferta || String(oferta.id) !== String(config.oferta_id)) return null;
-    return { ...config, nombre: oferta.nombre };
+    if (!oferta) return null;
+    const cfg = reglas(oferta);
+    return cfg.oferta_id ? { ...DEFAULTS, ...cfg, nombre: oferta.nombre } : null;
 }
 
 // Productos con oferta primero (o solo ellos). Respeta el orden original dentro de cada grupo.

@@ -1,35 +1,54 @@
 <%
     const c = campaniaCfg;
-    const o = campaniaOferta;
+    const tema = campaniaTema;
+    const esNavidad = tema === 'navidad';
+    const o = campaniaFilas[tema];
+    // De dónde salen porcentaje y categorías: la propia, o Black Friday si Navidad todavía no se guardó
+    const base = o || (esNavidad ? campaniaFilas.bf : null);
     // Las columnas son "hora local" sin zona: se muestran tal cual quedaron guardadas
     const p2 = n => String(n).padStart(2, '0');
     const local = d => { const x = new Date(d); return x.getFullYear() + '-' + p2(x.getMonth() + 1) + '-' + p2(x.getDate()) + 'T' + p2(x.getHours()) + ':' + p2(x.getMinutes()); };
     // Black Friday: viernes siguiente al cuarto jueves de noviembre
-    const anio = new Date().getFullYear();
+    const ahora = new Date().toLocaleString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).slice(0, 16).replace(' ', 'T');
+    // Si la de este año ya pasó, se propone la del año que viene
+    let anio = Number(ahora.slice(0, 4));
+    if (ahora > anio + '-11-30T23:59') anio++;
     const dia = 1 + ((4 - new Date(anio, 10, 1).getDay() + 7) % 7) + 22;
     const bfDesde = anio + '-11-' + p2(dia) + 'T00:00';
     const bfHasta = anio + '-11-30T23:59';
-    const ahora = new Date().toLocaleString('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).slice(0, 16).replace(' ', 'T');
-    const excluidas = o && o.categorias_excluidas ? o.categorias_excluidas.split(',') : [];
-    const valor = c.modo !== 'precio' && o && o.tipo_descuento === 'porcentaje' ? Number(o.valor_descuento) : 0;
+    // Navidad: desde ahora hasta la Nochebuena
+    const anioNav = ahora > ahora.slice(0, 4) + '-12-24T23:59' ? Number(ahora.slice(0, 4)) + 1 : Number(ahora.slice(0, 4));
+    const navDesde = anioNav === Number(ahora.slice(0, 4)) && ahora >= anioNav + '-12-01' ? ahora : anioNav + '-12-01T00:00';
+    const navHasta = anioNav + '-12-24T23:59';
+    const excluidas = base && base.categorias_excluidas ? base.categorias_excluidas.split(',') : [];
+    const valor = c.modo !== 'precio' && base && base.tipo_descuento === 'porcentaje' ? Number(base.valor_descuento) : 0;
     const elegidos = (c.productos || []).map(Number);
     const enStock = products.filter(p => Number(p.stock) > 0 || elegidos.includes(Number(p.id)));
+    const cargada = elegidos.length > 0 || Object.keys(c.precios || {}).length > 0;
 
-    let estado = ['Todavía no cargaste la oferta', 'gris'];
-    if (o) {
-        if (!o.activo) estado = ['Apagada', 'rojo'];
-        else if (ahora < local(o.fecha_inicio)) estado = ['Programada: arranca sola en la fecha de inicio', 'ambar'];
-        else if (ahora > local(o.fecha_fin)) estado = ['Terminada', 'gris'];
-        else estado = ['EN VIVO en la tienda', 'verde'];
-    }
+    const estadoDe = (fila, lista) => {
+        if (!fila) return lista ? ['Lista para encender', 'ambar'] : ['Todavía no cargaste la oferta', 'gris'];
+        if (ahora > local(fila.fecha_fin)) return ['Terminada', 'gris'];
+        if (!fila.activo) return ['Apagada', 'rojo'];
+        if (ahora < local(fila.fecha_inicio)) return ['Programada: arranca sola en la fecha de inicio', 'ambar'];
+        return ['EN VIVO en la tienda', 'verde'];
+    };
+    const estado = estadoDe(o, cargada);
+    // Si las fechas guardadas ya pasaron, se proponen las próximas
+    const sirven = o && local(o.fecha_fin) > ahora;
+    const desde = sirven ? local(o.fecha_inicio) : (esNavidad ? navDesde : bfDesde);
+    const hasta = sirven ? local(o.fecha_fin) : (esNavidad ? navHasta : bfHasta);
+    const encendida = sirven && o.activo;
+    const modoEditar = encendida ? 'si' : (o || cargada ? 'apagada' : '');
 %>
-<link rel="stylesheet" href="/css/campania-admin.css?v=4">
+<link rel="stylesheet" href="/css/campania-admin.css?v=6">
 <div class="ofertas-container bf" id="campania-box">
     <div class="bf-top">
-        <h2>🖤 Black Friday</h2>
+        <h2 id="bf-titulo-oferta"><%= esNavidad ? '🎄 Oferta de Navidad' : '🖤 Black Friday' %></h2>
         <p class="bf-estado bf-estado--<%= estado[1] %>" id="bf-estado"><%= estado[0] %></p>
-        <% if (o && o.activo) { %>
-        <form action="/admin/ofertas/campania/apagar" method="POST" onsubmit="return confirm('¿Apagar la oferta y volver a los precios normales?')">
+        <% if (encendida) { %>
+        <form action="/admin/ofertas/campania/apagar" method="POST" onsubmit="return confirm('¿Apagar esta oferta?')">
+            <input type="hidden" name="tema" value="<%= tema %>">
             <button type="submit" class="bf-apagar">⏹ Apagar la oferta</button>
         </form>
         <% } %>
@@ -37,15 +56,24 @@
     <% if (campaniaMsg === 'guardada') { %><div class="alert alert-success">✅ Listo, quedó guardada. Mirá arriba el estado.</div><% } %>
     <% if (campaniaMsg === 'apagada') { %><div class="alert alert-warning">La oferta se apagó. La tienda volvió a los precios normales.</div><% } %>
 
+    <div class="bf-temas">
+        <p>Son dos ofertas separadas: tocá la que quieras ver o cambiar.</p>
+        <% [['navidad', '🎄 Navidad'], ['bf', '🖤 Black Friday']].forEach(([t, etiqueta]) => { %>
+        <a class="bf-tema bf-tema--<%= t %><%= t === tema ? ' is-on' : '' %>" href="/admin/ofertas?oferta=<%= t %>"><b><%= etiqueta %></b>
+            <small><%= estadoDe(campaniaFilas[t], t === 'navidad' || !!campaniaFilas[t])[0].split(':')[0] %></small></a>
+        <% }); %>
+    </div>
+
     <ol class="bf-pasos" id="bf-pasos">
         <li>1. Equipos</li><li>2. Descuento</li><li>3. Fechas</li><li>4. Aviso</li><li>5. Confirmar</li>
     </ol>
 
-    <form action="/admin/ofertas/campania" method="POST" id="form-campania" novalidate data-editar="<%= o ? (o.activo ? 'si' : 'apagada') : '' %>" data-reglas="<%= JSON.stringify({ agrupar: c.agrupar, porGrupo: c.porGrupo, precios: c.precios }) %>">
+    <form action="/admin/ofertas/campania" method="POST" id="form-campania" novalidate data-editar="<%= modoEditar %>" data-reglas="<%= JSON.stringify({ agrupar: c.agrupar, porGrupo: c.porGrupo, precios: c.precios }) %>">
         <input type="hidden" name="por_grupo" id="bf-porgrupo">
         <input type="hidden" name="precios" id="bf-precios">
-        <input type="hidden" name="nombre" value="<%= o ? o.nombre : 'Black Friday' %>">
+        <input type="hidden" name="nombre" value="<%= esNavidad ? 'Navidad' : 'Black Friday' %>">
         <input type="hidden" name="tipo_descuento" value="porcentaje">
+        <input type="hidden" name="tema" value="<%= tema %>">
         <input type="hidden" name="productos" id="bf-productos">
 
         <!-- 1 -->
@@ -125,12 +153,13 @@
         <section class="bf-paso">
             <h3>¿Cuándo?</h3>
             <div class="bf-opciones">
+                <button type="button" class="bf-fecha" data-modo="navidad" data-desde="<%= navDesde %>" data-hasta="<%= navHasta %>"><b>Navidad</b>Hasta el 24 de diciembre</button>
                 <button type="button" class="bf-fecha" data-modo="bf" data-desde="<%= bfDesde %>" data-hasta="<%= bfHasta %>"><b>Black Friday</b>Del viernes <%= dia %> al lunes 30</button>
                 <button type="button" class="bf-fecha" data-modo="ya"><b>Desde ahora</b>Arranca ya y dura 3 días</button>
             </div>
             <div class="bf-fechas">
-                <label>Empieza <input type="datetime-local" name="fecha_inicio" value="<%= o ? local(o.fecha_inicio) : bfDesde %>"></label>
-                <label>Termina <input type="datetime-local" name="fecha_fin" value="<%= o ? local(o.fecha_fin) : bfHasta %>"></label>
+                <label>Empieza <input type="datetime-local" name="fecha_inicio" value="<%= desde %>"></label>
+                <label>Termina <input type="datetime-local" name="fecha_fin" value="<%= hasta %>"></label>
             </div>
             <p class="bf-ayuda">Arranca y termina sola. No tenés que acordarte.</p>
         </section>
@@ -176,4 +205,4 @@
         </div>
     </form>
 </div>
-<script src="/js/campania-admin.js?v=4"></script>
+<script src="/js/campania-admin.js?v=6"></script>

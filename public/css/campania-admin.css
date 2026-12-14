@@ -107,3 +107,12 @@
     .bf-fila__p { margin-left: 56px; }
     .bf-fila em { flex: 1 1 80px; }
 }
+
+/* Plantillas de fiesta */
+.bf-temas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
+.bf-temas p { flex-basis: 100%; margin: 0; font-weight: 600; }
+.bf-tema { display: inline-flex; flex-direction: column; justify-content: center; text-align: center; text-decoration: none; min-height: 56px; padding: 6px 24px; border: 2px solid #0d0d0f; border-radius: 999px; background: #fff; color: #0d0d0f; font-weight: 700; cursor: pointer; }
+.bf-tema small { font-weight: 400; font-size: .75rem; }
+.bf-tema:hover { text-decoration: none; color: #0d0d0f; }
+.bf-tema--navidad, .bf-tema--navidad:hover { border-color: #14532d; background: #14532d; color: #fff; }
+.bf-tema.is-on { box-shadow: 0 0 0 4px #f2b84b; }

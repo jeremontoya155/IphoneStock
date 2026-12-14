@@ -838,3 +838,9 @@ body .navbar-menu ul li a.nav-panel { color: var(--brand); font-weight: 700; }
 .campania-aviso__box p { color: #c9c9ce; margin: 0 0 22px; overflow-wrap: anywhere; }
 .campania-aviso__box .campania-aviso__cta { display: block; background: #fff; color: #0d0d0f; border-radius: 999px; padding: 13px; font-weight: 700; text-decoration: none; }
 .campania-aviso__x { position: absolute; top: 10px; right: 14px; background: none; border: 0; color: #fff; font-size: 1.8rem; line-height: 1; cursor: pointer; }
+
+/* Campaña de Navidad: verde y rojo */
+.campania-sec.tema-navidad, .campania-barra.tema-navidad { background: linear-gradient(150deg, #0f3d24, #14532d 55%, #7f1d1d); }
+.campania-aviso.tema-navidad .campania-aviso__box { background: linear-gradient(160deg, #0f3d24, #14532d 55%, #7f1d1d); border-top: 5px solid #f2b84b; }
+.tema-navidad .campania-sec__head p, .campania-barra.tema-navidad span, .campania-aviso.tema-navidad p { color: #f4ead7; }
+.tema-navidad .campania-sec__head h2::before, .campania-barra.tema-navidad strong::before, .campania-aviso.tema-navidad h2::before { content: '🎄 '; }

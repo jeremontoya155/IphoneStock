@@ -203,7 +203,7 @@
     }
 
     function fecha(v) {
-        return new Date(v).toLocaleString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+        return new Date(v).toLocaleString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     }
 
     function resumen() {
@@ -351,7 +351,8 @@
     if (editar) {
         $('bf-resumen-titulo').textContent = 'Tu oferta';
         $('bf-resumen-ayuda').hidden = false;
-        $('bf-publicar').textContent = editar === 'apagada' ? '▶ Volver a encender' : '💾 Guardar cambios';
+        var encender = f.elements.tema.value === 'navidad' ? '🎄 Encender la de Navidad' : '🖤 Encender Black Friday';
+        $('bf-publicar').textContent = editar === 'apagada' ? encender : '💾 Guardar cambios';
         marcas.forEach(function (m, n) {
             m.tabIndex = 0; m.setAttribute('role', 'button'); m.style.cursor = 'pointer';
             m.addEventListener('click', function () { ir(n); });
@@ -365,5 +366,17 @@
             b.addEventListener('click', function () { $('bf-sinGuardar').hidden = false; });
         });
     }
+    // Un precio que ya no rebaja trabaría el botón: ese equipo queda afuera y se avisa
+    var sin = editar && porPrecio() ? elegidos().filter(function (p) { return escrito(p) && !precioValido(p); }) : [];
+    sin.forEach(function (p) {
+        precios[idDe(p)] = '';
+        filas.forEach(function (x) { if (x.p === p) x.el.querySelector('input').value = ''; });
+    });
+    if (sin.length) pintar();
     ir(editar ? ultimo : 0);
+    if (sin.length) {
+        $('bf-error').textContent = 'Quedan sin oferta porque el precio guardado ya no es menor que el de hoy: ' +
+            sin.map(function (p) { return p.getAttribute('data-nombre') + ' (hoy ' + plata(p, actualDe(p)) + ')'; }).join('; ') +
+            '. Si los querés incluir, ponele un precio más bajo en el paso 2.';
+    }
 })();
