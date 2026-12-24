@@ -27,11 +27,11 @@ app.use(compression())
 const CSP_REPORT_ONLY = process.env.CSP_REPORT_ONLY === '1';
 const CSP = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://code.jquery.com https://stackpath.bootstrapcdn.com https://maxcdn.bootstrapcdn.com https://kit.fontawesome.com https://www.googletagmanager.com https://connect.facebook.net https://www.google-analytics.com",
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://code.jquery.com https://stackpath.bootstrapcdn.com https://maxcdn.bootstrapcdn.com https://kit.fontawesome.com https://www.googletagmanager.com https://connect.facebook.net https://www.google-analytics.com https://*.clarity.ms",
     "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://stackpath.bootstrapcdn.com https://maxcdn.bootstrapcdn.com https://kit.fontawesome.com https://ka-f.fontawesome.com https://fonts.googleapis.com",
     "font-src 'self' data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://stackpath.bootstrapcdn.com https://maxcdn.bootstrapcdn.com https://ka-f.fontawesome.com https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.googletagmanager.com https://stats.g.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://www.googleadservices.com https://www.facebook.com https://connect.facebook.net https://kit.fontawesome.com https://ka-f.fontawesome.com https://cdn.jsdelivr.net https://res.cloudinary.com",
+    "connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.googletagmanager.com https://stats.g.doubleclick.net https://*.g.doubleclick.net https://www.google.com https://www.googleadservices.com https://www.facebook.com https://connect.facebook.net https://kit.fontawesome.com https://ka-f.fontawesome.com https://cdn.jsdelivr.net https://res.cloudinary.com https://*.clarity.ms https://c.bing.com",
     "frame-src https://www.google.com https://www.googletagmanager.com https://www.facebook.com",
     "object-src 'none'",
     "base-uri 'self'",
