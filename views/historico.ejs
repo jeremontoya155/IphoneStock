@@ -68,6 +68,28 @@
             margin: 0;
             color: #007bff;
         }
+        .panel {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .meses { display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; }
+        .mes {
+            flex: 1;
+            min-width: 46px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            font-size: 12px;
+            color: #555;
+            text-decoration: none;
+        }
+        .mes-barra { width: 70%; min-height: 2px; background: #9ec5fe; border-radius: 4px 4px 0 0; }
+        .mes:hover .mes-barra, .mes.activo .mes-barra { background: #007bff; }
+        .mes.activo { font-weight: bold; }
         .modal-body {
             max-height: 400px;
             overflow-y: auto;
@@ -79,42 +101,95 @@
     <%- include('partials/adminHeader') %>
 
     <div class="historico-container">
-        <h1 class="mb-4">Histórico de Ventas</h1>
+        <h1 class="mb-3">Histórico de Ventas</h1>
+        <%
+            const usd = n => 'US$ ' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+            const dia = f => f.split('-').reverse().join('/');
+            const enlace = cambios => {
+                const p = new URLSearchParams();
+                Object.entries({ ...filtro, ...cambios }).forEach(([k, v]) => { if (v) p.set(k, v); });
+                return '/historico' + (p.toString() ? '?' + p : '');
+            };
+            const nombresMes = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+            const maxMes = Math.max(1, ...evolucion.map(m => m.total));
+        %>
 
-        <!-- Estadísticas -->
+        <!-- Filtros -->
+        <div class="search-filters">
+            <div class="mb-3">
+                <% atajos.forEach(a => { const activo = a.desde === filtro.desde && a.hasta === filtro.hasta; %>
+                    <a class="btn btn-sm me-1 mb-1 <%= activo ? 'btn-primary' : 'btn-outline-primary' %>" href="<%= enlace({ desde: a.desde, hasta: a.hasta }) %>"><%= a.nombre %></a>
+                <% }) %>
+            </div>
+            <form class="row g-2" method="GET" action="/historico">
+                <div class="col-md-4">
+                    <input type="text" class="form-control" name="q" value="<%= filtro.q %>" placeholder="Comprobante o cliente...">
+                </div>
+                <div class="col-md-3">
+                    <input type="date" class="form-control" name="desde" value="<%= filtro.desde %>" aria-label="Fecha desde">
+                </div>
+                <div class="col-md-3">
+                    <input type="date" class="form-control" name="hasta" value="<%= filtro.hasta %>" aria-label="Fecha hasta">
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-primary w-100" type="submit">Buscar</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Resumen del período filtrado -->
         <div class="stats-cards">
             <div class="stats-card">
-                <h3 id="totalVentas">$0</h3>
-                <p>Total en Ventas</p>
+                <h3><%= usd(resumen.total) %></h3>
+                <p class="mb-0">Vendido</p>
+                <% if (anterior) { %>
+                    <% if (anterior.total > 0) { const v = (resumen.total - anterior.total) / anterior.total * 100; %>
+                        <small class="<%= v >= 0 ? 'text-success' : 'text-danger' %>"><%= v >= 0 ? '▲' : '▼' %> <%= Math.abs(Math.round(v)) %>%</small>
+                    <% } %>
+                    <small class="text-muted d-block">Antes: <%= usd(anterior.total) %> (<%= dia(anterior.desde) %> al <%= dia(anterior.hasta) %>)</small>
+                <% } %>
             </div>
-            <div class="stats-card">
-                <h3 id="totalFacturas"><%= totalRecords %></h3>
-                <p>Total Comprobantes</p>
-            </div>
-            <div class="stats-card">
-                <h3 id="ventasHoy">$0</h3>
-                <p>Ventas Hoy</p>
-            </div>
-            <div class="stats-card">
-                <h3 id="ventasMes">$0</h3>
-                <p>Ventas Este Mes</p>
+            <div class="stats-card"><h3><%= resumen.ventas %></h3><p class="mb-0">Ventas</p></div>
+            <div class="stats-card"><h3><%= resumen.unidades %></h3><p class="mb-0">Unidades</p></div>
+            <div class="stats-card"><h3><%= usd(Math.round(resumen.promedio)) %></h3><p class="mb-0">Promedio por venta</p></div>
+        </div>
+
+        <!-- Mes por mes -->
+        <div class="panel">
+            <h5>Últimos 12 meses <small class="text-muted">· tocá un mes para filtrarlo</small></h5>
+            <div class="meses">
+                <% evolucion.forEach(m => { %>
+                    <a class="mes <%= filtro.desde === m.desde && filtro.hasta === m.hasta ? 'activo' : '' %>" href="<%= enlace({ desde: m.desde, hasta: m.hasta }) %>" title="<%= m.ventas %> ventas · <%= usd(m.total) %>">
+                        <span class="mes-valor"><%= m.total ? Math.round(m.total).toLocaleString('es-AR') : '' %></span>
+                        <span class="mes-barra" style="height: <%= Math.round(m.total / maxMes * 110) %>px"></span>
+                        <span><%= nombresMes[Number(m.mes.slice(5)) - 1] %> <%= m.mes.slice(2, 4) %></span>
+                    </a>
+                <% }) %>
             </div>
         </div>
 
-        <!-- Filtros de búsqueda -->
-        <div class="search-filters">
-            <div class="row">
-                <div class="col-md-4">
-                    <input type="text" class="form-control" id="searchQuery" placeholder="Buscar por número de comprobante o cliente...">
+        <div class="row">
+            <div class="col-lg-7">
+                <div class="panel">
+                    <h5>Lo más vendido</h5>
+                    <table class="table table-sm mb-0">
+                        <tbody>
+                            <% productos.forEach(p => { %>
+                                <tr><td><%= p.nombre %></td><td class="text-nowrap"><%= p.unidades %> u.</td><td class="text-end text-nowrap"><%= usd(p.total) %></td></tr>
+                            <% }) %>
+                            <% if (!productos.length) { %><tr><td class="text-muted">Sin ventas en este período.</td></tr><% } %>
+                        </tbody>
+                    </table>
                 </div>
-                <div class="col-md-3">
-                    <input type="date" class="form-control" id="fechaDesde" placeholder="Fecha desde">
-                </div>
-                <div class="col-md-3">
-                    <input type="date" class="form-control" id="fechaHasta" placeholder="Fecha hasta">
-                </div>
-                <div class="col-md-2">
-                    <button class="btn btn-primary w-100" onclick="buscarFacturas()">Buscar</button>
+            </div>
+            <div class="col-lg-5">
+                <div class="panel">
+                    <h5>Formas de pago</h5>
+                    <% pagos.forEach(p => { const parte = resumen.total ? Math.round(p.total / resumen.total * 100) : 0; %>
+                        <div class="d-flex justify-content-between"><span class="text-capitalize"><%= p.metodo %> (<%= p.ventas %>)</span><span><%= usd(p.total) %> · <%= parte %>%</span></div>
+                        <div class="progress mb-2" style="height: 6px"><div class="progress-bar" style="width: <%= parte %>%"></div></div>
+                    <% }) %>
+                    <% if (!pagos.length) { %><p class="text-muted mb-0">Sin ventas en este período.</p><% } %>
                 </div>
             </div>
         </div>
@@ -133,13 +208,13 @@
                         <th>Acciones</th>
                     </tr>
                 </thead>
-                <tbody id="facturasTableBody">
+                <tbody>
                     <% facturas.forEach(factura => { %>
                         <tr>
                             <td><%= factura.numero_factura %></td>
-                            <td><%= new Date(factura.fecha).toLocaleDateString('es-ES') %></td>
+                            <td><%= factura.fecha_ar %></td>
                             <td><%= factura.cliente_nombre %></td>
-                            <td class="fw-bold">$<%= parseFloat(factura.total).toFixed(2) %></td>
+                            <td class="fw-bold text-nowrap"><%= usd(factura.total) %></td>
                             <td><%= factura.vendedor_nombre || 'Sistema' %></td>
                             <td>
                                 <span class="badge bg-success"><%= factura.estado %></span>
@@ -150,6 +225,7 @@
                             </td>
                         </tr>
                     <% }) %>
+                    <% if (!facturas.length) { %><tr><td colspan="7" class="text-center text-muted">No hay comprobantes con ese filtro.</td></tr><% } %>
                 </tbody>
             </table>
         </div>
@@ -161,19 +237,19 @@
                     <ul class="pagination">
                         <% if (currentPage > 1) { %>
                             <li class="page-item">
-                                <a class="page-link" href="?page=<%= currentPage - 1 %>">Anterior</a>
+                                <a class="page-link" href="<%= enlace({ page: currentPage - 1 }) %>">Anterior</a>
                             </li>
                         <% } %>
                         
                         <% for (let i = 1; i <= totalPages; i++) { %>
                             <li class="page-item <%= currentPage === i ? 'active' : '' %>">
-                                <a class="page-link" href="?page=<%= i %>"><%= i %></a>
+                                <a class="page-link" href="<%= enlace({ page: i }) %>"><%= i %></a>
                             </li>
                         <% } %>
                         
                         <% if (currentPage < totalPages) { %>
                             <li class="page-item">
-                                <a class="page-link" href="?page=<%= currentPage + 1 %>">Siguiente</a>
+                                <a class="page-link" href="<%= enlace({ page: currentPage + 1 }) %>">Siguiente</a>
                             </li>
                         <% } %>
                     </ul>
@@ -205,34 +281,6 @@
     <script>
         let currentFacturaId = null;
 
-        // Calcular estadísticas
-        function calcularEstadisticas() {
-            const facturas = [
-                <% facturas.forEach((factura, index) => { %>
-                    {
-                        total: <%- factura.total %>,
-                        fecha: '<%- factura.fecha %>'
-                    }<%- index < facturas.length - 1 ? ',' : '' %>
-                <% }) %>
-            ];
-
-            const totalVentas = facturas.reduce((sum, f) => sum + parseFloat(f.total), 0);
-            const hoy = new Date().toISOString().split('T')[0];
-            const inicioMes = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
-            
-            const ventasHoy = facturas
-                .filter(f => f.fecha.startsWith(hoy))
-                .reduce((sum, f) => sum + parseFloat(f.total), 0);
-            
-            const ventasMes = facturas
-                .filter(f => f.fecha >= inicioMes)
-                .reduce((sum, f) => sum + parseFloat(f.total), 0);
-
-            document.getElementById('totalVentas').textContent = '$' + totalVentas.toFixed(2);
-            document.getElementById('ventasHoy').textContent = '$' + ventasHoy.toFixed(2);
-            document.getElementById('ventasMes').textContent = '$' + ventasMes.toFixed(2);
-        }
-
         async function verDetalle(facturaId) {
             currentFacturaId = facturaId;
             
@@ -263,57 +311,6 @@
             }
         }
 
-        async function buscarFacturas() {
-            const query = document.getElementById('searchQuery').value;
-            const fechaDesde = document.getElementById('fechaDesde').value;
-            const fechaHasta = document.getElementById('fechaHasta').value;
-
-            const params = new URLSearchParams();
-            if (query) params.append('q', query);
-            if (fechaDesde) params.append('fecha_desde', fechaDesde);
-            if (fechaHasta) params.append('fecha_hasta', fechaHasta);
-
-            try {
-                const response = await fetch(`/api/facturas/search?${params}`);
-                const facturas = await response.json();
-                
-                actualizarTablaFacturas(facturas);
-            } catch (error) {
-                console.error('Error en búsqueda:', error);
-                alert('Error al realizar la búsqueda');
-            }
-        }
-
-        function actualizarTablaFacturas(facturas) {
-            const tbody = document.getElementById('facturasTableBody');
-            tbody.innerHTML = facturas.map(factura => `
-                <tr>
-                    <td>${factura.numero_factura}</td>
-                    <td>${new Date(factura.fecha).toLocaleDateString('es-ES')}</td>
-                    <td>${factura.cliente_nombre}</td>
-                    <td class="fw-bold">$${parseFloat(factura.total).toFixed(2)}</td>
-                    <td>${factura.vendedor_nombre || 'Sistema'}</td>
-                    <td>
-                        <span class="badge bg-success">${factura.estado}</span>
-                    </td>
-                    <td>
-                        <button class="btn btn-sm btn-info" onclick="verDetalle(${factura.id})">Ver</button>
-                        <a href="/factura/${factura.id}/pdf" class="btn-pdf" target="_blank">PDF</a>
-                    </td>
-                </tr>
-            `).join('');
-        }
-
-        // Limpiar búsqueda
-        function limpiarBusqueda() {
-            document.getElementById('searchQuery').value = '';
-            document.getElementById('fechaDesde').value = '';
-            document.getElementById('fechaHasta').value = '';
-            location.reload();
-        }
-
-        // Inicializar estadísticas
-        document.addEventListener('DOMContentLoaded', calcularEstadisticas);
     </script>
 </body>
 </html>

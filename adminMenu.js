@@ -24,6 +24,7 @@ module.exports = [
         id: 'sitio', title: 'Sitio web', icon: '🖼️', admin: true,
         desc: 'Lo que ven los clientes en la tienda',
         items: [
+            { href: '/admin/estadisticas', label: 'Estadísticas', icon: '📊', desc: 'Visitas, de dónde llegan y dónde se traban.', match: ['/admin/estadisticas'] },
             { href: '/edit-carousel', label: 'Banners', icon: '🖼️', desc: 'Las imágenes del carrusel de la portada.', match: ['/edit-carousel', '/add-carousel'] },
             { href: '/edit-images', label: 'Logo e imágenes', icon: '🪪', desc: 'El logo del sitio y sus imágenes principales.', match: ['/edit-images'] },
             { href: '/edit-about', label: 'Sobre nosotros', icon: '✍️', desc: 'El texto y la foto de la sección “Sobre iLoop”.', match: ['/edit-about'] }

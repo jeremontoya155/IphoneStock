@@ -11,6 +11,8 @@ const cloudinary = require('cloudinary').v2;
 const { CloudinaryStorage } = require('multer-storage-cloudinary');
 const compression = require('compression');
 const campaniaLib = require('./campania');
+const historicoLib = require('./historico');
+const clarityLib = require('./clarity');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -698,32 +700,11 @@ app.get('/cajas', requireLogin, async (req, res) => {
 // Ruta para el histórico de ventas (solo admin)
 app.get('/historico', requireLogin, async (req, res) => {
     try {
-        const page = parseInt(req.query.page) || 1;
-        const limit = 20;
-        const offset = (page - 1) * limit;
-
-        // Obtener total de registros para paginación
-        const countResult = await pool.query('SELECT COUNT(*) FROM facturas');
-        const totalRecords = parseInt(countResult.rows[0].count);
-        const totalPages = Math.ceil(totalRecords / limit);
-
-        // Obtener facturas con información del vendedor
-        const facturasResult = await pool.query(`
-            SELECT f.*, u.username as vendedor_nombre 
-            FROM facturas f 
-            LEFT JOIN users u ON f.vendedor_id = u.id 
-            ORDER BY f.fecha DESC 
-            LIMIT $1 OFFSET $2
-        `, [limit, offset]);
-
         const logoResult = await pool.query('SELECT imagen1, imagen2 FROM imagenes LIMIT 1');
         const images = logoResult.rows[0] || {};
 
         res.render('historico', {
-            facturas: facturasResult.rows,
-            currentPage: page,
-            totalPages,
-            totalRecords,
+            ...(await historicoLib.datos(pool, req.query)),
             logoUrl: images.imagen1,
             imagen2Url: images.imagen2,
             isAdmin: req.session.isAdmin
@@ -2805,7 +2786,7 @@ app.get('/panel', requireLogin, async (req, res) => {
         const q = (sql, params) => pool.query(sql, params).then(r => r.rows).catch(() => null);
         const soloMias = esAdmin ? '' : ' AND vendedor_id = $1';
         const pv = esAdmin ? [] : [req.session.userId];
-        const [stock, ofertas, general, dolar, ventasHoy, ultimas] = await Promise.all([
+        const [stock, ofertas, general, dolar, ventasHoy, ultimas, visitas] = await Promise.all([
             esAdmin ? q(`SELECT COUNT(*)::int AS total,
                     COUNT(*) FILTER (WHERE stock > 0)::int AS con_stock,
                     COUNT(*) FILTER (WHERE stock IS NULL OR stock <= 0)::int AS sin_stock,
@@ -2813,8 +2794,9 @@ app.get('/panel', requireLogin, async (req, res) => {
             esAdmin ? q('SELECT COUNT(*)::int AS n FROM ofertas WHERE activo = TRUE') : null,
             esAdmin ? q(campaniaLib.SQL_GENERAL_VIGENTE) : null,
             esAdmin ? q("SELECT valor FROM configuracion WHERE clave = 'cotizacion_dolar'") : null,
-            q(`SELECT COUNT(*)::int AS n FROM facturas WHERE fecha::date = (NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date${soloMias}`, pv),
-            q(`SELECT id, numero_factura, cliente_nombre, total, fecha FROM facturas WHERE TRUE${soloMias} ORDER BY fecha DESC LIMIT 5`, pv)
+            q(`SELECT COUNT(*)::int AS n FROM facturas WHERE (fecha AT TIME ZONE 'UTC' AT TIME ZONE 'America/Argentina/Buenos_Aires')::date = (NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date${soloMias}`, pv),
+            q(`SELECT id, numero_factura, cliente_nombre, total, fecha FROM facturas WHERE TRUE${soloMias} ORDER BY fecha DESC LIMIT 5`, pv),
+            esAdmin ? clarityLib.leer(pool, { esperar: false }).catch(() => null) : null
         ]);
 
         res.render('panel', {
@@ -2826,6 +2808,7 @@ app.get('/panel', requireLogin, async (req, res) => {
             dolar: dolar && dolar[0] ? parseFloat(dolar[0].valor) : null,
             ventasHoy: ventasHoy && ventasHoy[0] ? ventasHoy[0].n : null,
             ultimas: ultimas || [],
+            visitas,
             isAdmin: esAdmin
         });
     } catch (err) {
@@ -2835,6 +2818,15 @@ app.get('/panel', requireLogin, async (req, res) => {
 });
 
 app.get('/admin', requireLogin, (req, res) => res.redirect('/panel'));
+
+app.get('/admin/estadisticas', requireAdmin, async (req, res) => {
+    try {
+        res.render('estadisticas', { ...(await clarityLib.leer(pool)), isAdmin: true });
+    } catch (err) {
+        console.error('Error en /admin/estadisticas:', err.message);
+        res.status(500).send('Error interno del servidor');
+    }
+});
 
 // Gestión de productos (antes era una tabla al final de la portada pública)
 app.get('/admin/productos', requireAdmin, async (req, res) => {

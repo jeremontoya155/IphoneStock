@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Estadísticas | iLoop</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <link rel="stylesheet" href="/css/admin.css?v=4">
+    <style>
+        .est-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-bottom: 12px; }
+        .est-caja { padding: 18px 20px; }
+        .est-caja h2 { font-size: 1.05rem; margin: 0 0 12px; }
+        .est-fila { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; }
+        .est-fila span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .est-barra { height: 6px; border-radius: 3px; background: #800020; margin: 4px 0 12px; min-width: 2px; }
+        .est-nota { color: var(--muted); font-size: .82rem; }
+    </style>
+</head>
+<body class="adm-page">
+    <%- include('partials/navbarUser') %>
+
+    <main class="adm-wrap" style="padding-top: 78px;">
+        <header class="adm-head">
+            <div>
+                <h1>Estadísticas de la tienda</h1>
+                <p>Últimos 3 días, según Microsoft Clarity<%= actualizado ? ' · actualizado el ' + actualizado : '' %></p>
+            </div>
+            <div class="adm-actions">
+                <a class="adm-btn adm-btn--primary" href="<%= enlace %>" target="_blank" rel="noopener">Ver grabaciones y mapas de calor ↗</a>
+            </div>
+        </header>
+
+        <% if (sinToken) { %>
+            <div class="adm-panel"><div class="adm-empty">Falta la variable CLARITY_API_TOKEN en el servidor.</div></div>
+        <% } else if (!datos) { %>
+            <div class="adm-panel"><div class="adm-empty">Todavía no se pudieron traer los datos<%= error ? ' (' + error + ')' : '' %>. Se vuelve a intentar en unas horas.</div></div>
+        <% } else { %>
+            <section class="adm-stats">
+                <div class="adm-stat"><span class="adm-stat__k">Sesiones</span><span class="adm-stat__v"><%= datos.sesiones %></span><span class="adm-stat__n"><%= datos.bots %> de bots aparte</span></div>
+                <div class="adm-stat"><span class="adm-stat__k">Personas</span><span class="adm-stat__v"><%= datos.personas %></span><span class="adm-stat__n">visitantes distintos</span></div>
+                <div class="adm-stat"><span class="adm-stat__k">Páginas por sesión</span><span class="adm-stat__v"><%= datos.paginasPorSesion.toLocaleString('es-AR', { maximumFractionDigits: 2 }) %></span><span class="adm-stat__n">promedio</span></div>
+                <div class="adm-stat"><span class="adm-stat__k">Scroll</span><span class="adm-stat__v"><%= Math.round(datos.scroll) %>%</span><span class="adm-stat__n">de la página, promedio</span></div>
+                <div class="adm-stat"><span class="adm-stat__k">Tiempo activo</span><span class="adm-stat__v"><%= (datos.segundosActivo / 60).toLocaleString('es-AR', { maximumFractionDigits: 1 }) %> <small>min</small></span><span class="adm-stat__n">por sesión</span></div>
+            </section>
+
+            <section class="adm-stats">
+                <% datos.problemas.forEach(p => { %>
+                <div class="adm-stat <%= p.valor >= 10 ? 'is-warn' : '' %>"><span class="adm-stat__k"><%= p.nombre %></span><span class="adm-stat__v"><%= Math.round(p.valor) %>%</span><span class="adm-stat__n"><%= p.ayuda %></span></div>
+                <% }) %>
+            </section>
+
+            <div class="est-grid">
+                <% [
+                    ['De dónde llegan', datos.origenes],
+                    ['Páginas más vistas', datos.paginas],
+                    ['Qué estaban mirando', datos.titulos],
+                    ['Navegadores', datos.navegadores],
+                    ['Dispositivos', datos.dispositivos],
+                    ['Sistemas operativos', datos.sistemas]
+                ].forEach(([titulo, filas]) => { const max = Math.max(1, ...filas.map(f => f.n)); %>
+                <section class="adm-panel est-caja">
+                    <h2><%= titulo %></h2>
+                    <% filas.slice(0, 8).forEach(f => { const nombre = f.nombre.replace(/^https?:\/\//, '').split('?')[0]; %>
+                        <div class="est-fila"><span title="<%= nombre %>"><%= nombre %></span><strong><%= f.n %></strong></div>
+                        <div class="est-barra" style="width: <%= f.n / max * 100 %>%"></div>
+                    <% }) %>
+                </section>
+                <% }) %>
+            </div>
+            <p class="est-nota">Se actualiza cada 3 horas. La puntuación de rendimiento, las grabaciones y los mapas de calor solo se ven en Clarity.</p>
+        <% } %>
+    </main>
+</body>
+</html>
