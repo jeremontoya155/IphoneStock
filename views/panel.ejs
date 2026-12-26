@@ -73,7 +73,6 @@
                 <a class="adm-stat" href="/admin/estadisticas"><span class="adm-stat__k">Sesiones</span><span class="adm-stat__v"><%= v.sesiones %></span><span class="adm-stat__n"><%= v.personas %> personas</span></a>
                 <a class="adm-stat" href="/admin/estadisticas"><span class="adm-stat__k">Llegan desde</span><span class="adm-stat__v"><%= v.navegadores.length && v.sesiones ? Math.round(v.navegadores[0].n / v.sesiones * 100) : 0 %>%</span><span class="adm-stat__n">usa <%= v.navegadores.length ? v.navegadores[0].nombre : 'sin datos' %></span></a>
                 <a class="adm-stat" href="/admin/estadisticas"><span class="adm-stat__k">Scroll</span><span class="adm-stat__v"><%= Math.round(v.scroll) %>%</span><span class="adm-stat__n">de la página, promedio</span></a>
-                <a class="adm-stat <%= v.problemas[0].valor >= 10 ? 'is-warn' : '' %>" href="/admin/estadisticas"><span class="adm-stat__k">Con errores</span><span class="adm-stat__v"><%= Math.round(v.problemas[0].valor) %>%</span><span class="adm-stat__n">de las sesiones</span></a>
             </div>
         </section>
         <% } %>

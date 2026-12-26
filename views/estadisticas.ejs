@@ -44,12 +44,6 @@
                 <div class="adm-stat"><span class="adm-stat__k">Tiempo activo</span><span class="adm-stat__v"><%= (datos.segundosActivo / 60).toLocaleString('es-AR', { maximumFractionDigits: 1 }) %> <small>min</small></span><span class="adm-stat__n">por sesión</span></div>
             </section>
 
-            <section class="adm-stats">
-                <% datos.problemas.forEach(p => { %>
-                <div class="adm-stat <%= p.valor >= 10 ? 'is-warn' : '' %>"><span class="adm-stat__k"><%= p.nombre %></span><span class="adm-stat__v"><%= Math.round(p.valor) %>%</span><span class="adm-stat__n"><%= p.ayuda %></span></div>
-                <% }) %>
-            </section>
-
             <div class="est-grid">
                 <% [
                     ['De dónde llegan', datos.origenes],
